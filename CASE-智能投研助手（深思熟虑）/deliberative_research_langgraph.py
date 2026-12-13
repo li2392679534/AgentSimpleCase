@@ -16,19 +16,31 @@
 """
 
 import json
+
+# 导入os，用于获取环境变量
 import os
+
+# 导入uuid，用于生成唯一ID
 import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional, TypedDict  # noqa: UP035
 
 from langchain_core.output_parsers import (
-    JsonOutputParser,
-    PydanticOutputParser,
-    StrOutputParser,
+    JsonOutputParser,  # 导入JsonOutputParser，用于将JSON字符串解析为Python对象
+    PydanticOutputParser,  # 导入PydanticOutputParser，用于将Pydantic模型解析为JSON字符串
+    StrOutputParser,  # 导入StrOutputParser，用于将字符串解析为Python对象
 )
+
+# 导入ChatPromptTemplate，用于构建提示词模板
 from langchain_core.prompts import ChatPromptTemplate
+
+# 导入ChatOpenAI，用于创建OpenAI兼容的Chat模型实例
 from langchain_openai import ChatOpenAI
+
+# 导入StateGraph，用于构建状态图
 from langgraph.graph import END, StateGraph
+
+# 导入BaseModel，用于定义Pydantic模型
 from pydantic import BaseModel, Field, field_validator
 
 # ==================== LLM 配置（OpenCode OpenAI 兼容接口） ====================
@@ -36,7 +48,7 @@ from pydantic import BaseModel, Field, field_validator
 SESSION_ID = str(uuid.uuid4())
 OPENCODE_API_KEY = os.getenv("OPENCODE_API_KEY", "")
 OPENCODE_BASE_URL = "https://opencode.ai/inference/go/openai/v1"
-MODEL_NAME = "deepseek-v4-pro"
+MODEL_NAME = "qwen3.8-flash"
 
 if not OPENCODE_API_KEY:
     raise RuntimeError("请先设置环境变量 OPENCODE_API_KEY")
@@ -47,9 +59,19 @@ llm = ChatOpenAI(
     api_key=OPENCODE_API_KEY,
     base_url=OPENCODE_BASE_URL,
     default_headers={"x-opencode-session": SESSION_ID},
-    timeout=60,
-    max_retries=3,
+    # --------------- 此Agent存在大量JSON序列化，过于耗时，暂时关闭 timeout和max_retries ---------------
+    # timeout=60, 超时时间
+    # max_retries=3, 最大重试次数
 )
+
+# 测试模型是否可用
+# res = llm.invoke(ChatPromptTemplate.from_template("你好，介绍你自己").format())
+# print(res)
+# 或使用链式调用
+# prompt = ChatPromptTemplate.from_template("你好，介绍你自己")
+# chain = prompt | llm
+# res = chain.invoke({})
+# print(res.content)
 
 
 # 定义输出模型
@@ -95,6 +117,20 @@ class DecisionOutput(BaseModel):
     timeframe: str = Field(..., description="时间框架")
 
 
+# ==================== 结构化输出解析器（启用输出契约） ====================
+# 通用 JsonOutputParser() 只保证“能解析成 JSON”，不校验字段和类型；
+# PydanticOutputParser 会把模型输出解析成对应的 Pydantic 对象并做校验：
+#   1. 字段缺失、类型错误（如 confidence_level 不是 0-1 的浮点数）会在解析阶段直接抛出明确的错误；
+#   2. get_format_instructions() 会生成 JSON Schema 说明，注入提示词后能显著提升模型输出结构的稳定性；
+#   3. 下游拿到的是有确定结构的对象，可用 .model_dump() 转回 dict 存入状态。
+perception_parser = PydanticOutputParser(pydantic_object=PerceptionOutput)
+modeling_parser = PydanticOutputParser(pydantic_object=ModelingOutput)
+decision_parser = PydanticOutputParser(pydantic_object=DecisionOutput)
+# 推理阶段要求模型输出的是“方案数组”，PydanticOutputParser 只校验单个对象，
+# 因此这里先用 JsonOutputParser 解析数组，再在 reasoning 节点里用 ReasoningPlan 逐个校验元素。
+reasoning_parser = JsonOutputParser()
+
+
 # 定义智能体状态
 class ResearchAgentState(TypedDict):
     """研究智能体的状态"""
@@ -138,6 +174,8 @@ PERCEPTION_PROMPT = """你是一个专业的投资研究分析师，请收集和
 - key_indicators: 字典，键为指标名称，值为指标值和简要解释
 - recent_news: 字符串列表，每项为一条重要新闻
 - industry_trends: 字典，键为细分领域，值为趋势分析
+
+{format_instructions}
 """
 
 MODELING_PROMPT = """你是一个资深投资策略师，请根据以下市场数据和信息，构建市场内部模型，进行深度分析：
@@ -162,6 +200,8 @@ MODELING_PROMPT = """你是一个资深投资策略师，请根据以下市场�
 - risk_factors: 字符串列表
 - opportunity_areas: 字符串列表
 - market_sentiment: 字符串
+
+{format_instructions}
 """
 
 REASONING_PROMPT = """你是一个战略投资顾问，请根据以下市场模型，生成3个不同的投资分析方案：
@@ -192,6 +232,8 @@ REASONING_PROMPT = """你是一个战略投资顾问，请根据以下市场模�
 - confidence_level: 浮点数
 - pros: 字符串列表
 - cons: 字符串列表
+
+{format_instructions}
 """
 
 DECISION_PROMPT = """你是一个投资决策委员会主席，请评估以下候选分析方案，选择最优方案并形成投资决策：
@@ -216,6 +258,8 @@ DECISION_PROMPT = """你是一个投资决策委员会主席，请评估以下�
 - risk_assessment: 字符串
 - recommendation: 字符串
 - timeframe: 字符串
+
+{format_instructions}
 """
 
 REPORT_PROMPT = """你是一个专业的投资研究报告撰写人，请根据以下信息生成一份完整的投资研究报告：
@@ -261,14 +305,29 @@ def perception(state: ResearchAgentState) -> ResearchAgentState:
             "research_topic": state["research_topic"],
             "industry_focus": state["industry_focus"],
             "time_horizon": state["time_horizon"],
+            # 注入 PydanticOutputParser 生成的 JSON Schema 说明，约束模型输出结构
+            "format_instructions": perception_parser.get_format_instructions(),
         }
 
         # 调用LLM生成结果
-        chain = prompt | llm | JsonOutputParser()
+        # --------------- 原本的通用 JSON 解析（不校验字段/类型），保留备查 ---------------
+        # 此处语法是LangChain的链式调用，| 是管道符，表示将prompt的结果作为llm的输入，再将llm的结果作为JsonOutputParser的输入，最后返回结果
+        # chain = prompt | llm | JsonOutputParser()
+        # invoke方法会将input_data作为参数传递给chain并对应到prompt中的{research_topic}，{industry_focus}，{time_horizon}，并返回结果
+        # result = chain.invoke(input_data)
+        # --------------- 启用输出契约：用 PerceptionOutput 做结构化校验 ---------------
+        # 返回的是 PerceptionOutput 对象（字段缺失或类型错误会抛出 OutputParserException）
+        chain = prompt | llm | perception_parser
         result = chain.invoke(input_data)
 
         # 更新状态
-        return {**state, "perception_data": result, "current_phase": "modeling"}
+        # 解包平铺state,将result赋值给perception_data，将current_phase赋值给current_phase,组成新的字典并返回更新
+        # model_dump() 把 Pydantic 对象转回普通 dict，保持状态里的数据结构不变
+        return {
+            **state,
+            "perception_data": result.model_dump(),
+            "current_phase": "modeling",
+        }
     except Exception as e:
         return {
             **state,
@@ -303,14 +362,25 @@ def modeling(state: ResearchAgentState) -> ResearchAgentState:
             "perception_data": json.dumps(
                 state["perception_data"], ensure_ascii=False, indent=2
             ),
+            # 注入 PydanticOutputParser 生成的 JSON Schema 说明
+            "format_instructions": modeling_parser.get_format_instructions(),
         }
 
         # 调用LLM
-        chain = prompt | llm | JsonOutputParser()
+        # --------------- 原本的通用 JSON 解析（不校验字段/类型），保留备查 ---------------
+        # chain = prompt | llm | JsonOutputParser()
+        # result = chain.invoke(input_data)
+        # --------------- 启用输出契约：用 ModelingOutput 做结构化校验 ---------------
+        chain = prompt | llm | modeling_parser
         result = chain.invoke(input_data)
 
         # 更新状态
-        return {**state, "world_model": result, "current_phase": "reasoning"}
+        # model_dump() 把 Pydantic 对象转回普通 dict
+        return {
+            **state,
+            "world_model": result.model_dump(),
+            "current_phase": "reasoning",
+        }
     except Exception as e:
         return {
             **state,
@@ -345,14 +415,28 @@ def reasoning(state: ResearchAgentState) -> ResearchAgentState:
             "world_model": json.dumps(
                 state["world_model"], ensure_ascii=False, indent=2
             ),
+            # 注入格式说明（数组元素的字段结构见 ReasoningPlan）
+            "format_instructions": reasoning_parser.get_format_instructions(),
         }
 
         # 调用LLM
-        chain = prompt | llm | JsonOutputParser()
-        result = chain.invoke(input_data)
+        # --------------- 原本的通用 JSON 解析（不校验字段/类型），保留备查 ---------------
+        # chain = prompt | llm | JsonOutputParser()
+        # result = chain.invoke(input_data)
+        # --------------- 启用输出契约 ---------------
+        # 提示词要求输出“方案数组”，PydanticOutputParser 只校验单个对象，
+        # 因此先用 JsonOutputParser 解析数组，再用 ReasoningPlan 逐个校验元素。
+        chain = prompt | llm | reasoning_parser
+        raw_plans = chain.invoke(input_data)
+        if not isinstance(raw_plans, list):
+            raise ValueError(  # noqa: TRY004
+                f"推理阶段期望输出 JSON 数组，实际得到: {type(raw_plans).__name__}"
+            )
+        # 逐个元素做 Pydantic 校验，任一方案字段缺失/类型错误都会在此抛出
+        plans = [ReasoningPlan.model_validate(p).model_dump() for p in raw_plans]
 
         # 更新状态
-        return {**state, "reasoning_plans": result, "current_phase": "decision"}
+        return {**state, "reasoning_plans": plans, "current_phase": "decision"}
     except Exception as e:
         return {
             **state,
@@ -390,14 +474,25 @@ def decision(state: ResearchAgentState) -> ResearchAgentState:
             "reasoning_plans": json.dumps(
                 state["reasoning_plans"], ensure_ascii=False, indent=2
             ),
+            # 注入 PydanticOutputParser 生成的 JSON Schema 说明
+            "format_instructions": decision_parser.get_format_instructions(),
         }
 
         # 调用LLM
-        chain = prompt | llm | JsonOutputParser()
+        # --------------- 原本的通用 JSON 解析（不校验字段/类型），保留备查 ---------------
+        # chain = prompt | llm | JsonOutputParser()
+        # result = chain.invoke(input_data)
+        # --------------- 启用输出契约：用 DecisionOutput 做结构化校验 ---------------
+        chain = prompt | llm | decision_parser
         result = chain.invoke(input_data)
 
         # 更新状态
-        return {**state, "selected_plan": result, "current_phase": "report"}
+        # model_dump() 把 Pydantic 对象转回普通 dict
+        return {
+            **state,
+            "selected_plan": result.model_dump(),
+            "current_phase": "report",
+        }
     except Exception as e:
         return {
             **state,
@@ -411,7 +506,7 @@ def report_generation(state: ResearchAgentState) -> ResearchAgentState:
     """报告阶段：生成完整的投资研究报告"""
 
     print("5. 报告阶段：生成完整研究报告...")
-
+    print(state)
     try:
         # 确保选定方案已存在
         if not state.get("selected_plan"):
