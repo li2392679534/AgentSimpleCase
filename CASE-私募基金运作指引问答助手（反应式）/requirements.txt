@@ -1,0 +1,4 @@
+langchain==1.0.3
+langchain_community==0.4.1
+langchain-openai==1.8.9
+openai==3.68.0

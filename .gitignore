@@ -1,0 +1,6 @@
+*.pdf
+.venv
+.archify
+_pycache_
+__pycache__
+笔记20260111.txt

@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>deliberative_research_langgraph.py · 代码架构思维导图</title>
+<style>
+:root{
+  --bg:#f5f7fa; --panel:#ffffff; --panel2:#fafbfd; --ink:#111721; --ink2:#3d4753; --ink3:#6c7683;
+  --line:#e3e8ef; --line2:#d0d8e3; --mono:#0f172a;
+  --c1:#6b7684; --c2:#0d9488; --c3:#b57a12; --c4:#2f6df6; --c5:#7c4dff; --c6:#d6336c;
+  --warn:#b4470d; --warnbg:#fff5ec; --okc:#177a45; --okbg:#eefaf2;
+  --shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px -12px rgba(16,24,40,.14);
+}
+html[data-theme="dark"]{
+  --bg:#0c1016; --panel:#151a22; --panel2:#1a2029; --ink:#e9eef5; --ink2:#c3ccd8; --ink3:#8b96a3;
+  --line:#27303b; --line2:#3a4550; --mono:#cfe0f5;
+  --c1:#9ba7b4; --c2:#2dd4bf; --c3:#e3b341; --c4:#5b8dff; --c5:#a78bfa; --c6:#f06595;
+  --warn:#fb923c; --warnbg:#2a1b12; --okc:#5ee89a; --okbg:#112218;
+  --shadow:0 1px 2px rgba(0,0,0,.5),0 8px 24px -12px rgba(0,0,0,.8);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.65;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased}
+.wrap{max-width:1320px;margin:0 auto;padding:34px 24px 90px}
+code,.mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Consolas,monospace}
+
+/* header */
+.hd{display:flex;gap:20px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:25px;line-height:1.32;margin:0 0 8px;letter-spacing:-.015em}
+h1 .ext{color:var(--ink3);font-weight:400}
+.sub{margin:0;color:var(--ink3);font-size:13px}
+.sub code{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:12px}
+.toggle{flex:0 0 auto;border:1px solid var(--line2);background:var(--panel);color:var(--ink2);border-radius:999px;
+  padding:7px 15px;font-size:12.5px;cursor:pointer;font-family:inherit;transition:.15s}
+.toggle:hover{border-color:var(--c4);color:var(--c4)}
+
+/* sections */
+section{margin-top:56px}
+.sec-h{display:flex;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.sec-n{flex:0 0 auto;width:27px;height:27px;border-radius:8px;background:var(--ink);color:var(--bg);
+  font-size:12.5px;font-weight:600;display:grid;place-items:center}
+.sec-h h2{font-size:18.5px;margin:0;letter-spacing:-.01em}
+.hint{margin-left:auto;color:var(--ink3);font-size:12px;text-align:right}
+.lead{color:var(--ink2);font-size:14px;margin:-6px 0 22px}
+
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow)}
+.card h3{margin:0 0 9px;font-size:11.5px;font-weight:600;letter-spacing:.06em;color:var(--ink3);text-transform:uppercase}
+.card p{margin:0;font-size:13.5px;color:var(--ink2)}
+.card p+p{margin-top:8px}
+.k{color:var(--ink);font-weight:500}
+
+/* diagram shell */
+.diagram{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:var(--shadow);overflow-x:auto}
+.diagram svg{display:block;width:100%;height:auto;min-width:960px}
+.figcap{margin:12px 2px 0;color:var(--ink3);font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px 18px}
+.figcap b{color:var(--ink2);font-weight:500}
+
+/* svg text */
+svg .tt{font-size:13px;font-weight:600;letter-spacing:-.01em}
+svg .tl{font-size:11.6px;fill:var(--ink2)}
+svg .tl.w{fill:var(--warn)}
+svg .tl.m{fill:var(--ink3)}
+svg .mid{font-size:15px;font-weight:600}
+svg .sm{font-size:11.5px;fill:var(--ink3)}
+svg .edge{fill:none;stroke:var(--line2);stroke-width:1.6}
+svg .edge-a{fill:none;stroke:var(--line2);stroke-width:1.6}
+svg .el{font-size:11px;fill:var(--ink3)}
+svg .elb{font-size:11px;fill:var(--ink2);font-weight:500}
+svg .stg{font-size:12px;fill:var(--ink2)}
+svg .stgb{font-size:12px;fill:var(--ink);font-weight:600}
+svg .num{font-size:10.5px;fill:var(--ink3)}
+
+/* tables */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:var(--shadow)}
+table{width:100%;border-collapse:collapse;font-size:13.2px;min-width:760px}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--panel2);color:var(--ink3);font-weight:600;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+tr:last-child td{border-bottom:none}
+td code{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:11.8px;color:var(--mono);white-space:nowrap}
+td.nw{white-space:nowrap}
+.pill{display:inline-block;font-size:10.5px;font-weight:600;border-radius:999px;padding:2px 8px;white-space:nowrap;letter-spacing:.02em}
+.p-fix{background:#eef2ff;color:#3f4fc4}
+.p-var{background:#eefaf2;color:#177a45}
+.p-warn{background:var(--warnbg);color:var(--warn)}
+html[data-theme="dark"] .p-fix{background:#1b2140;color:#a5b4ff}
+html[data-theme="dark"] .p-var{background:#11251a;color:#5ee89a}
+.note{border-left:3px solid var(--warn);background:var(--warnbg);color:var(--ink2);border-radius:0 10px 10px 0;
+  padding:12px 16px;font-size:13.2px;margin:18px 0 0}
+.note b{color:var(--warn)}
+.note.ok{border-left-color:var(--okc);background:var(--okbg)}
+.note.ok b{color:var(--okc)}
+.note ul{margin:8px 0 0;padding-left:20px}
+.note li{margin:4px 0}
+
+footer{margin-top:64px;padding-top:18px;border-top:1px solid var(--line);color:var(--ink3);font-size:12px;
+  display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media (max-width:900px){.cards{grid-template-columns:1fr}.wrap{padding:26px 16px 70px}h1{font-size:21px}}
+@media print{.toggle{display:none}body{background:#fff}section{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hd">
+  <div>
+    <h1>deliberative_research_langgraph.py<br><span class="ext">深思熟虑型智能体 · 代码架构思维导图</span></h1>
+    <p class="sub">共 573 行 · 单文件 · LangGraph 顺序流水线 · 5 个纯函数节点 · 无工具调用 · 无重试环</p>
+  </div>
+  <button class="toggle" id="themeBtn" type="button">◐ 深色 / 浅色</button>
+</header>
+
+<style>
+.mm{height:100%;box-sizing:border-box;overflow:hidden;border:1px solid var(--line2);border-left:3px solid var(--bc);
+  border-radius:10px;background:var(--panel2);padding:9px 11px;display:flex;flex-direction:column;gap:2px}
+.mm .bt{font-size:12.4px;font-weight:600;color:var(--bc);margin-bottom:2px;display:flex;align-items:baseline;gap:6px}
+.mm .bt .n{font-size:10px;font-weight:400;color:var(--ink3);font-family:ui-monospace,Consolas,monospace}
+.mm .li{font-size:11.2px;line-height:1.52;color:var(--ink2);display:flex;gap:5px}
+.mm .li .b{flex:0 0 auto;color:var(--ink3);font-family:ui-monospace,Consolas,monospace;font-size:10.6px}
+.mm .li.w{color:var(--warn)}
+.mm .li.w .b{color:var(--warn)}
+.mm .tick{font-size:10px;color:var(--ink3);font-style:italic;margin-top:auto;padding-top:3px}
+.mm code{font-family:ui-monospace,Consolas,monospace;font-size:10.6px;background:var(--panel);
+  border:1px solid var(--line);border-radius:3px;padding:0 3px;color:var(--mono)}
+.root{height:100%;box-sizing:border-box;border:1.5px solid var(--ink2);border-radius:12px;padding:10px 14px;
+  background:linear-gradient(180deg,var(--panel2),var(--panel));display:flex;flex-direction:column;
+  align-items:center;justify-content:center;text-align:center;gap:3px}
+.root .f{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--ink3)}
+.root .t{font-size:15px;font-weight:600;line-height:1.3}
+.root .m{font-size:11px;color:var(--ink3)}
+</style>
+
+<section>
+  <div class="sec-h">
+    <span class="sec-n">A</span>
+    <h2>代码架构思维导图</h2>
+    <span class="hint">自内向外共 3 层：常量/数据 → 函数 → 图编排<br>左侧为"定义"，右侧为"行为"</span>
+  </div>
+
+  <div class="cards" style="margin-bottom:26px">
+    <div class="card">
+      <h3>这是什么</h3>
+      <p><span class="k">一个"深思熟虑型"投研 Agent</span>：不是让模型自己决定下一步，而是把「感知 → 建模 → 推理 → 决策 → 报告」五个阶段<b>写死成图</b>，让模型在每个既定阶段内深挖。</p>
+      <p>核心心智：<b>流程由代码掌控，内容由 LLM 产出</b>。</p>
+    </div>
+    <div class="card">
+      <h3>三个根骨架</h3>
+      <p><span class="k">State</span> — 一个 TypedDict，全程只用一个共享字典传递。</p>
+      <p><span class="k">Node</span> — 5 个 <code>state → state</code> 的纯函数。</p>
+      <p><span class="k">Graph</span> — 一张用 <code>add_edge</code> 串起来的直线。</p>
+    </div>
+    <div class="card">
+      <h3>读图须知</h3>
+      <p>本图按<b>代码物理结构</b>分组（文件从上到下），不是执行顺序。</p>
+      <p>执行顺序看 <b>B 区流向图</b>；最小构成看 <b>C 区 Demo</b>。</p>
+    </div>
+  </div>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1240 1000" role="img" aria-label="代码架构思维导图：中心为文件，左侧为配置层、数据结构层、状态定义层，右侧为提示词层、节点层、编排层、入口层">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--line2)"/>
+        </marker>
+      </defs>
+
+      <!-- connectors -->
+      <path class="edge-a" d="M350 120 C 420 120, 440 470, 480 470" marker-end="url(#ar)"/>
+      <path class="edge-a" d="M350 368 C 420 368, 440 490, 480 490" marker-end="url(#ar)"/>
+      <path class="edge-a" d="M350 636 C 420 636, 440 520, 480 520" marker-end="url(#ar)"/>
+      <path class="edge-a" d="M890 129 C 820 129, 800 470, 770 470" marker-end="url(#ar)"/>
+      <path class="edge-a" d="M890 361 C 820 361, 800 490, 770 490" marker-end="url(#ar)"/>
+      <path class="edge-a" d="M890 594 C 820 594, 800 520, 770 520" marker-end="url(#ar)"/>
+      <path class="edge-a" d="M890 822 C 820 822, 800 545, 770 545" marker-end="url(#ar)"/>
+
+      <!-- ROOT -->
+      <foreignObject x="480" y="442" width="290" height="116">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="root">
+          <div class="f">deliberative_research_langgraph.py</div>
+          <div class="t">深思熟虑型<br>投研 Agent</div>
+          <div class="m">573 行 · 单文件 · 可运行</div>
+        </div>
+      </foreignObject>
+
+      <!-- L1 配置层 -->
+      <foreignObject x="40" y="24" width="310" height="192">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="mm" style="--bc:var(--c1)">
+          <div class="bt"><span class="n">36–52 行</span>① 配置层 · 常量</div>
+          <div class="li"><span class="b">L36</span><span><code>SESSION_ID</code> = uuid4()，每进程一个，用于会话隔离</span></div>
+          <div class="li"><span class="b">L37</span><span><code>OPENCODE_API_KEY</code> ← 环境变量，缺失直接 <code>raise</code></span></div>
+          <div class="li"><span class="b">L38</span><span><code>OPENCODE_BASE_URL</code> / <code>MODEL_NAME</code> 硬编码</span></div>
+          <div class="li"><span class="b">L45</span><span><code>llm = ChatOpenAI(...)</code> 全局唯一实例，靠 <code>x-opencode-session</code> 头路由</span></div>
+        </div>
+      </foreignObject>
+
+      <!-- L2 数据结构层 -->
+      <foreignObject x="40" y="242" width="310" height="252">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="mm" style="--bc:var(--c2)">
+          <div class="bt"><span class="n">56–96 行</span>② 数据结构层 · Pydantic</div>
+          <div class="li"><span class="b">L56</span><span><code>PerceptionOutput</code> 概况 / 指标 / 新闻 / 趋势</span></div>
+          <div class="li"><span class="b">L65</span><span><code>ModelingOutput</code> 状态 / 周期 / 风险 / 机会 / 情绪</span></div>
+          <div class="li"><span class="b">L75</span><span><code>ReasoningPlan</code> 假设 / 方法 / 置信度 / 优劣</span></div>
+          <div class="li"><span class="b">L87</span><span><code>DecisionOutput</code> 论点 / 证据 / 风险 / 建议 / 周期</span></div>
+          <div class="li w"><span class="b">!</span><span>只<b>定义</b>了：全流程实际用 <code>JsonOutputParser()</code>，从未做 Pydantic 校验</span></div>
+          <div class="tick">↳ 属"预留契约"，启用成本极低</div>
+        </div>
+      </foreignObject>
+
+      <!-- L3 状态定义层 -->
+      <foreignObject x="40" y="520" width="310" height="232">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="mm" style="--bc:var(--c3)">
+          <div class="bt"><span class="n">99–118 行</span>③ 状态定义层</div>
+          <div class="li"><span class="b">in</span><span>research_topic · industry_focus · time_horizon</span></div>
+          <div class="li"><span class="b">mid</span><span>perception_data · world_model · reasoning_plans · selected_plan</span></div>
+          <div class="li"><span class="b">out</span><span>final_report</span></div>
+          <div class="li"><span class="b">ctl</span><span>current_phase · error</span></div>
+          <div class="li w"><span class="b">!</span><span>纯 <code>TypedDict</code>：无 <code>add_messages</code>、无 <code>Annotated</code> 累加器 → 每次整包覆盖</span></div>
+        </div>
+      </foreignObject>
+
+      <!-- R1 提示词层 -->
+      <foreignObject x="890" y="24" width="310" height="210">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="mm" style="--bc:var(--c5)">
+          <div class="bt"><span class="n">122–246 行</span>④ 提示词层 · 5 模板</div>
+          <div class="li"><span class="b">P</span><span><code>PERCEPTION_PROMPT</code> 分析师：收集市场信息</span></div>
+          <div class="li"><span class="b">M</span><span><code>MODELING_PROMPT</code> 策略师：构建世界模型</span></div>
+          <div class="li"><span class="b">R</span><span><code>REASONING_PROMPT</code> 顾问：生成 3 个方案</span></div>
+          <div class="li"><span class="b">D</span><span><code>DECISION_PROMPT</code> 主席：择优出决策</span></div>
+          <div class="li"><span class="b">G</span><span><code>REPORT_PROMPT</code> 撰写人：出完整报告</span></div>
+          <div class="li w"><span class="b">!</span><span>用 <code>{占位符}</code> 做 <code>str.format</code>；无真实时间、无数据源、无工具</span></div>
+        </div>
+      </foreignObject>
+
+      <!-- R2 节点层 -->
+      <foreignObject x="890" y="260" width="310" height="202">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="mm" style="--bc:var(--c6)">
+          <div class="bt"><span class="n">250–455 行</span>⑤ 节点层 · 5 个纯函数</div>
+          <div class="li"><span class="b">L250</span><span><code>perception()</code> 感知</span></div>
+          <div class="li"><span class="b">L281</span><span><code>modeling()</code> 建模</span></div>
+          <div class="li"><span class="b">L323</span><span><code>reasoning()</code> 推理</span></div>
+          <div class="li"><span class="b">L365</span><span><code>decision()</code> 决策</span></div>
+          <div class="li"><span class="b">L410</span><span><code>report_generation()</code> 报告</span></div>
+          <div class="li w"><span class="b">!</span><span>统一套路：校验 → 拼输入 → <code>invoke</code> → 返回<b>整包</b> <code>{**state, …}</code></span></div>
+        </div>
+      </foreignObject>
+
+      <!-- R3 编排层 -->
+      <foreignObject x="890" y="488" width="310" height="212">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="mm" style="--bc:var(--c4)">
+          <div class="bt"><span class="n">458–506 行</span>⑥ 编排层 · 图装配</div>
+          <div class="li"><span class="b">L458</span><span><code>router()</code> 按 <code>current_phase</code> 分流 — <b>已定义但未挂载</b></span></div>
+          <div class="li"><span class="b">L483</span><span><code>create_research_agent_workflow()</code>：<code>StateGraph</code> → <code>add_node</code>×5 → 设入口 → <code>add_edge</code>×5 → <code>compile()</code></span></div>
+          <div class="li w"><span class="b">!</span><span>全是 <code>add_edge</code>，无 <code>add_conditional_edges</code> → 走不到 <code>router</code></span></div>
+        </div>
+      </foreignObject>
+
+      <!-- R4 入口层 -->
+      <foreignObject x="890" y="726" width="310" height="192">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="mm" style="--bc:var(--c1)">
+          <div class="bt"><span class="n">511–573 行</span>⑦ 入口层 · 驱动</div>
+          <div class="li"><span class="b">L511</span><span><code>run_research_agent()</code>：构建图 → 造初始 state → <code>invoke</code> → 返回</span></div>
+          <div class="li"><span class="b">L540</span><span><code>__main__</code>：3 次 <code>input()</code> → 打印 Mermaid → 写文件</span></div>
+          <div class="li w"><span class="b">!</span><span><code>datetime.now()</code> 仅用于<b>文件名</b>，从未进提示词</span></div>
+        </div>
+      </foreignObject>
+    </svg>
+  </div>
+  <div class="figcap">
+    <span><b>左</b> 定义型结构（常量 / Schema / State）</span>
+    <span><b>右</b> 行为型结构（提示词 / 节点 / 图 / 入口）</span>
+    <span><b>!</b> 标注为读代码时值得注意的"看似有、实际未生效"之处</span>
+  </div>
+</section>
+<section>
+  <div class="sec-h">
+    <span class="sec-n">B</span>
+    <h2>执行流向图</h2>
+    <span class="hint">从 <code>__main__</code> 到 END 的真实走向<br>实线 = 代码里真正生效的边</span>
+  </div>
+  <p class="lead">这是本项目<b>唯一真实存在的控制流</b>：一条直线，五个阶段，没有分叉、没有循环、没有回退。状态字典 <code>ResearchAgentState</code> 贯穿始终，每个节点只负责往里写自己那一段。</p>
+
+  <style>
+  .stX{height:100%;box-sizing:border-box;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);
+    padding:9px 10px;display:flex;flex-direction:column;gap:5px}
+  .stX .sh{display:flex;align-items:center;gap:7px}
+  .stX .sn{flex:0 0 auto;width:19px;height:19px;border-radius:6px;background:var(--bc);color:#fff;font-size:11px;
+    font-weight:700;display:grid;place-items:center}
+  .stX .sf{font-family:ui-monospace,Consolas,monospace;font-size:11.2px;font-weight:600;color:var(--bc);
+    letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .stX .sd{font-size:11px;color:var(--ink2);line-height:1.45}
+  .stX .si,.stX .so{font-size:10.4px;line-height:1.4;color:var(--ink2);display:flex;gap:4px}
+  .stX .si span,.stX .so span{flex:0 0 auto;font-size:9.4px;border-radius:3px;padding:0 4px;font-weight:600;
+    background:var(--panel);border:1px solid var(--line);color:var(--ink3);height:15px;line-height:14px}
+  .stX .so span{color:var(--okc);border-color:var(--okc)}
+  .stX .sl{font-size:9.8px;color:var(--ink3);font-family:ui-monospace,Consolas,monospace;margin-top:auto;
+    border-top:1px dashed var(--line);padding-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ent{height:100%;box-sizing:border-box;border:1px dashed var(--ink2);border-radius:10px;background:var(--panel2);
+    display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 16px}
+  .ent .l{font-size:11px;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em;font-weight:600;flex:0 0 auto}
+  .ent .c{font-family:ui-monospace,Consolas,monospace;font-size:11.4px;color:var(--ink2);line-height:1.5}
+  .ent .c b{color:var(--ink);font-weight:600}
+  .sbg{height:100%;box-sizing:border-box;border:1px solid var(--line2);border-radius:10px;background:var(--panel);
+    padding:10px 14px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+  .sbg .t{font-size:11.6px;font-weight:600;color:var(--ink2);margin-bottom:3px}
+  .sbg .t code{font-size:10.6px}
+  .sbg .r{font-size:10.8px;color:var(--ink2);display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+  .sbg .r .k{flex:0 0 auto;font-size:9.6px;font-weight:600;color:#fff;background:var(--c1);border-radius:3px;
+    padding:0 5px;height:15px;line-height:15px}
+  .nbox{height:100%;box-sizing:border-box;border:1px solid var(--warn);border-left:4px solid var(--warn);
+    border-radius:10px;background:var(--warnbg);padding:12px 16px}
+  .nbox .t{font-size:12px;font-weight:700;color:var(--warn);margin-bottom:6px}
+  .nbox .r{font-size:11.4px;color:var(--ink2);line-height:1.68}
+  .nbox .r b{color:var(--warn)}
+  .nbox .r code{font-size:10.4px;background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:0 3px}
+  </style>
+
+  <div class="diagram">
+    <svg viewBox="0 0 1240 700" role="img" aria-label="执行流向图：初始状态进入 perception、modeling、reasoning、decision、report 五个顺序节点，最后到 END，并在下方展示共享状态字典与错误处理失效的说明">
+      <defs>
+        <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--line2)"/>
+        </marker>
+        <marker id="ar2w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--warn)"/>
+        </marker>
+      </defs>
+
+      <!-- entry -->
+      <foreignObject x="30" y="14" width="1096" height="62">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="ent">
+          <div class="l">入口</div>
+          <div class="c">__main__ <b>input()</b> ×3 &nbsp;→&nbsp; <b>run_research_agent()</b> &nbsp;→&nbsp; <b>create_research_agent_workflow()</b> &nbsp;→&nbsp; <b>agent.invoke(initial_state)</b></div>
+          <div class="l" style="margin-left:auto">L540 / L511 / L483</div>
+        </div>
+      </foreignObject>
+      <path class="edge-a" d="M170 76 L170 118" marker-end="url(#ar2)"/>
+
+      <!-- stage 1 -->
+      <foreignObject x="30" y="120" width="186" height="152">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="fstage" style="--bc:var(--c2)">
+          <div class="sh"><span class="sn">1</span><span class="sf">perception()</span></div>
+          <div class="sd">感知：让模型凭训练知识"收集"市场动态与新闻</div>
+          <div class="si"><span>读</span>topic · industry · horizon</div>
+          <div class="so"><span>写</span>perception_data</div>
+          <div class="sl">PERCEPTION_PROMPT | llm | Json</div>
+        </div>
+      </foreignObject>
+      <path class="edge-a" d="M216 196 L244 196" marker-end="url(#ar2)"/>
+
+      <!-- stage 2 -->
+      <foreignObject x="250" y="120" width="186" height="152">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="fstage" style="--bc:var(--c2)">
+          <div class="sh"><span class="sn">2</span><span class="sf">modeling()</span></div>
+          <div class="sd">建模：把感知结果提炼成"世界模型"（周期/风险/机会）</div>
+          <div class="si"><span>读</span>perception_data</div>
+          <div class="so"><span>写</span>world_model</div>
+          <div class="sl">MODELING_PROMPT | llm | Json</div>
+        </div>
+      </foreignObject>
+      <path class="edge-a" d="M436 196 L464 196" marker-end="url(#ar2)"/>
+
+      <!-- stage 3 -->
+      <foreignObject x="470" y="120" width="186" height="152">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="fstage" style="--bc:var(--c5)">
+          <div class="sh"><span class="sn">3</span><span class="sf">reasoning()</span></div>
+          <div class="sd">推理：一次生成 3 个互不相同的候选方案</div>
+          <div class="si"><span>读</span>world_model</div>
+          <div class="so"><span>写</span>reasoning_plans</div>
+          <div class="sl">REASONING_PROMPT | llm | Json</div>
+        </div>
+      </foreignObject>
+      <path class="edge-a" d="M656 196 L684 196" marker-end="url(#ar2)"/>
+
+      <!-- stage 4 -->
+      <foreignObject x="690" y="120" width="186" height="152">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="fstage" style="--bc:var(--c3)">
+          <div class="sh"><span class="sn">4</span><span class="sf">decision()</span></div>
+          <div class="sd">决策：扮演"投委会主席"，择优并给出投资论点</div>
+          <div class="si"><span>读</span>world_model · plans</div>
+          <div class="so"><span>写</span>selected_plan</div>
+          <div class="sl">DECISION_PROMPT | llm | Json</div>
+        </div>
+      </foreignObject>
+      <path class="edge-a" d="M876 196 L904 196" marker-end="url(#ar2)"/>
+
+      <!-- stage 5 -->
+      <foreignObject x="910" y="120" width="186" height="152">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="fstage" style="--bc:var(--c6)">
+          <div class="sh"><span class="sn">5</span><span class="sf">report_generation()</span></div>
+          <div class="sd">报告：把前四步产物拼成一篇完整 Markdown</div>
+          <div class="si"><span>读</span>全部中间产物</div>
+          <div class="so"><span>写</span>final_report</div>
+          <div class="sl">REPORT_PROMPT | llm | Str</div>
+        </div>
+      </foreignObject>
+      <path class="edge-a" d="M1096 196 L1122 196" marker-end="url(#ar2)"/>
+      <rect x="1128" y="176" width="80" height="40" rx="20" fill="var(--panel2)" stroke="var(--line2)"/>
+      <text x="1168" y="201" text-anchor="middle" class="tt" fill="var(--ink)">END</text>
+
+      <!-- flow label -->
+      <text x="30" y="296" class="sm">上图五条边在 L500–504 全部由 <tspan font-family="ui-monospace,Consolas" fill="var(--ink2)">workflow.add_edge()</tspan> 写死 —— 这就是"深思熟虑"的全部编排：不是模型决定顺序，而是顺序约束模型。</text>
+
+      <!-- state band -->
+      <foreignObject x="30" y="312" width="1096" height="120">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="sbg">
+          <div class="t">贯穿全程的共享状态 <code>ResearchAgentState</code>（TypedDict，L99–118）—— 每个节点返回 <code>{**state, 自己那段, current_phase=下一阶段}</code></div>
+          <div class="r"><span class="k" style="background:var(--c4)">输入</span><span>research_topic · industry_focus · time_horizon</span></div>
+          <div class="r"><span class="k" style="background:var(--c2)">中间</span><span>perception_data → world_model → reasoning_plans → selected_plan（逐级累积，前面的不清空）</span></div>
+          <div class="r"><span class="k" style="background:var(--c6)">输出</span><span>final_report（纯文本字符串）</span></div>
+          <div class="r"><span class="k" style="background:var(--c1)">控制</span><span>current_phase（表示"我刚做完哪一步"）· error（出错时写入）</span></div>
+        </div>
+      </foreignObject>
+
+      <!-- error note -->
+      <foreignObject x="30" y="456" width="1096" height="230">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="nbox">
+          <div class="t">⚠ 错误处理是失效的 —— 这是读代码时最容易误判的一点</div>
+          <div class="r">
+            每个节点 <code>except</code> 里都会 <code>return {**state, error: "...", current_phase: 回退值}</code>，看上去像"失败就退回上一阶段"。但 L500–504 全是无条件 <code>add_edge</code>，<b>没有一条边读 error 或 current_phase</b>，所以：<br>
+            ① <code>current_phase</code> 被改回上一阶段 → 下一节点照样按固定边前进，回退无效；<br>
+            ② <code>router()</code>（L458）确实写了"有 error 就 return current_phase"的逻辑，<b>但它从未被 <code>add_conditional_edges</code> 挂载</b>，是死代码；<br>
+            ③ 后面的节点因为读到 <code>None</code> 会立刻在前置校验处返回，<b>不会额外调用 LLM</b>，最后只把最后一条 error 打印出来（L556）。<br>
+            结论：<b>流程不会崩，但会静默空转</b>，且 <code>error</code> 一旦写入永不清除。
+          </div>
+        </div>
+      </foreignObject>
+    </svg>
+  </div>
+  <div class="figcap">
+    <span><b>读法</b> 从左到右即真实执行顺序</span>
+    <span><b>阶段 1–2</b> 偏"资料与结构"，<b>阶段 3–4</b> 才是"深思"（多方案+择优）</span>
+    <span><b>成本</b> 一次运行固定 5 次 LLM 调用</span>
+  </div>
+</section>
+<section>
+  <div class="sec-h">
+    <span class="sec-n">C</span>
+    <h2>哪些是"固定结构"，哪些是"可变内容"</h2>
+    <span class="hint">判断标准：换主题 / 换模型 / 换阶段时，这一段要不要改</span>
+  </div>
+  <p class="lead"><b>固定的</b>是 LangGraph 的骨架契约（State / Node / Graph 三件套）与"节点写状态"的写法；<b>可变的</b>是业务语义（阶段数量、提示词、输出字段）。看懂这条分界线，就知道这种项目该改哪里、不该动哪里。</p>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>结构</th><th>位置</th><th>定性</th><th>为什么</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="nw"><code>ResearchAgentState(TypedDict)</code></td><td class="nw">L99–118</td>
+          <td><span class="pill p-fix">固定写法</span></td>
+          <td>状态必须是一张"共享字典"：每个节点只拿 state 进、返回 state 的局部更新。<b>换任何业务都保留这个形状</b>，只改字段名。</td>
+        </tr>
+        <tr>
+          <td class="nw"><code>def node(state) -&gt; state</code></td><td class="nw">L250 / 281 / 323 / 365 / 410</td>
+          <td><span class="pill p-fix">固定写法</span></td>
+          <td>节点签名固定为单参数、返回 dict。五个函数内部"校验 → 拼输入 → invoke → 返回"的四段式也<b>高度模板化</b>，可直接照抄。</td>
+        </tr>
+        <tr>
+          <td class="nw"><code>prompt | llm | parser</code></td><td class="nw">各节点内</td>
+          <td><span class="pill p-fix">固定写法</span></td>
+          <td>LangChain 的 LCEL 管道，串起来即一次完整调用。<code>JsonOutputParser()</code> / <code>StrOutputParser()</code> 的选择只取决于输出要不要结构化。</td>
+        </tr>
+        <tr>
+          <td class="nw"><code>StateGraph</code> + <code>add_node</code> + <code>add_edge</code> + <code>compile</code></td><td class="nw">L483–506</td>
+          <td><span class="pill p-fix">固定骨架</span></td>
+          <td>LangGraph 图的<b>最小建立模板</b>：建图 → 注册节点 → 设入口 → 连边 → 编译。顺序与命名都不可省。</td>
+        </tr>
+        <tr>
+          <td class="nw"><code>return {**state, 新字段: 值}</code></td><td class="nw">每个节点末尾</td>
+          <td><span class="pill p-var">可优化</span></td>
+          <td>能跑，但<b>不是最佳实践</b>。LangGraph 只要求返回<b>增量</b> <code>{"perception_data": ...}</code>；无脑展开整包会在并发分支下互相覆盖。</td>
+        </tr>
+        <tr>
+          <td class="nw">五个阶段的划分</td><td class="nw">提示词 + 节点</td>
+          <td><span class="pill p-var">纯业务</span></td>
+          <td>「感知/建模/推理/决策/报告」是投研场景的建模选择，不是框架要求。可以 3 个，也可以 8 个。</td>
+        </tr>
+        <tr>
+          <td class="nw">Pydantic 输出模型</td><td class="nw">L56–96</td>
+          <td><span class="pill p-warn">写了没用</span></td>
+          <td>定义了 <code>PerceptionOutput</code> 等 4 个模型，却从未交给 <code>PydanticOutputParser</code> 使用。属预留契约，删掉不影响运行。</td>
+        </tr>
+        <tr>
+          <td class="nw"><code>router()</code> 条件路由</td><td class="nw">L458–480</td>
+          <td><span class="pill p-warn">写了没挂</span></td>
+          <td>条件路由是 LangGraph 的高级写法（<code>add_conditional_edges</code>），本项目<b>定义了却未注册</b>，所以图是纯直线。</td>
+        </tr>
+        <tr>
+          <td class="nw">LLM 实例 / base_url / 会话头</td><td class="nw">L36–52</td>
+          <td><span class="pill p-var">可替换</span></td>
+          <td>典型的"OpenAI 兼容协议"接法。<b>换供应商只改 3 个常量</b>，其余代码零改动 —— 值得保留的设计。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <b>一句话记住</b>
+    <ul>
+      <li><b>State → Node → Graph</b> 是这类项目的"脊椎"，任何 LangGraph Agent 都由这三件事构成。</li>
+      <li>阶段数量、提示词措辞、输出字段是"血肉"，随业务而变。</li>
+      <li>判断一段代码该不该动：<b>它在决定"怎么流转"（固定），还是在决定"说什么内容"（可变）</b>。</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="sec-h">
+    <span class="sec-n">D</span>
+    <h2>每个函数在流程中的作用</h2>
+    <span class="hint">按代码出现顺序，共 8 个函数<br>标注了输入 / 输出 / 是否必要</span>
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>函数</th><th>行</th><th>角色</th><th>做什么</th><th>输入 → 输出</th><th>必要性</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="nw"><code>perception</code></td><td class="nw">250</td><td class="nw">节点 1 · 感知</td>
+          <td>把用户三个输入塞进 <code>PERCEPTION_PROMPT</code>，让模型"回忆"市场动态、关键指标、≥3 条新闻、≥3 个细分趋势。</td>
+          <td>topic / industry / horizon → <code>perception_data</code></td>
+          <td><span class="pill p-var">核心</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><code>modeling</code></td><td class="nw">281</td><td class="nw">节点 2 · 建模</td>
+          <td>先校验 <code>perception_data</code> 存在，再把上一阶段 JSON 序列化进提示词，产出世界模型（周期判断、风险、机会、情绪）。</td>
+          <td><code>perception_data</code> → <code>world_model</code></td>
+          <td><span class="pill p-var">核心</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><code>reasoning</code></td><td class="nw">323</td><td class="nw">节点 3 · 推理</td>
+          <td>要求模型生成 <b>3 个明显不同</b>的候选方案（各带置信度与优劣）—— 这是"深思"的真正体现：先发散。</td>
+          <td><code>world_model</code> → <code>reasoning_plans</code>（list）</td>
+          <td><span class="pill p-var">核心</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><code>decision</code></td><td class="nw">365</td><td class="nw">节点 4 · 决策</td>
+          <td>扮演投委会主席，在候选方案中择优，输出投资论点、支持证据、风险评估、投资建议、时间框架 —— 发散后的“收敛”。</td>
+          <td>world_model + plans → <code>selected_plan</code></td>
+          <td><span class="pill p-var">核心</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><code>report_generation</code></td><td class="nw">410</td><td class="nw">节点 5 · 报告</td>
+          <td>把前四步所有中间产物一次性拼进提示词，用 <code>StrOutputParser</code> 输出成篇 Markdown。</td>
+          <td>全部中间产物 → <code>final_report</code></td>
+          <td><span class="pill p-var">核心</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><code>router</code></td><td class="nw">458</td><td class="nw">条件路由</td>
+          <td>按 <code>current_phase</code> 或 <code>error</code> 决定下一跳。<b>写好但没挂到图上</b>，当前不参与执行。</td>
+          <td>state → 节点名 / END</td>
+          <td><span class="pill p-warn">未启用</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><code>create_research_agent_workflow</code></td><td class="nw">483</td><td class="nw">装配</td>
+          <td>把 5 个函数注册成节点，设 <code>perception</code> 为入口，顺序连边，返回编译好的可执行图。</td>
+          <td>无 → <code>CompiledStateGraph</code></td>
+          <td><span class="pill p-fix">固定骨架</span></td>
+        </tr>
+        <tr>
+          <td class="nw"><code>run_research_agent</code></td><td class="nw">511</td><td class="nw">驱动</td>
+          <td>建图 → 构造含 9 个键的初始 state → <code>invoke</code> → 返回最终 state，并打印 Mermaid 图。</td>
+          <td>3 个 str → 结果 dict</td>
+          <td><span class="pill p-var">可选</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note ok">
+    <b>节点内部的"四段式"是最高复用的模板</b>
+    <ul>
+      <li>① <b>前置校验</b>：<code>if not state.get("上游字段"): return 带 error 的 state</code></li>
+      <li>② <b>拼装输入</b>：从 state 取字段；复杂对象用 <code>json.dumps(..., ensure_ascii=False, indent=2)</code> 转可读文本</li>
+      <li>③ <b>调用链</b>：<code>prompt | llm | parser</code> 再 <code>.invoke(input_data)</code></li>
+      <li>④ <b>写回状态</b>：<code>return {**state, "输出字段": result, "current_phase": "下一阶段"}</code></li>
+      <li>五处 <code>try/except</code> 结构完全相同 —— 这正是它最"教科书"的地方。</li>
+    </ul>
+  </div>
+</section>
+<section>
+  <div class="sec-h">
+    <span class="sec-n">E</span>
+    <h2>最小 Demo 对比：只剩"必要环节"</h2>
+    <span class="hint">同样三件套，砍掉全部业务外壳<br>约 25 行即可跑通</span>
+  </div>
+  <p class="lead">把本项目剥到只剩骨架，会发现<b>核心构成就三件事</b>：一张 State、两个 Node、一张两条边的图。下面虚线框内是 Demo 的完整闭环，与上方 B 区的 5 阶段流水线是<b>同一个结构、不同缩放</b>。</p>
+
+  <style>
+  .demo-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;align-items:stretch}
+  .demo-fig{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:var(--shadow);overflow-x:auto}
+  .demo-fig svg{display:block;width:100%;height:auto;min-width:400px}
+  .dnode{height:100%;box-sizing:border-box;border:1.5px solid var(--bc);border-radius:10px;background:var(--panel);
+    padding:10px 12px;display:flex;flex-direction:column;gap:4px;box-shadow:var(--shadow)}
+  .dnode .dh{font-family:ui-monospace,Consolas,monospace;font-size:11.6px;font-weight:600;color:var(--bc)}
+  .dnode .db{font-size:10.8px;color:var(--ink2);line-height:1.45}
+  .dnode .dc{font-size:9.8px;color:var(--ink3);font-family:ui-monospace,Consolas,monospace;background:var(--panel2);
+    border:1px solid var(--line);border-radius:4px;padding:2px 5px;margin-top:auto;align-self:flex-start}
+  .dcode{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+  .dcode .bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);
+    background:var(--panel2);font-size:11.5px;color:var(--ink3)}
+  .dcode .bar .dot{width:8px;height:8px;border-radius:50%;background:var(--line2)}
+  .dcode .bar .fn2{font-family:ui-monospace,Consolas,monospace;color:var(--ink2)}
+  .dcode .bar .tag{margin-left:auto;font-size:10.5px;border:1px solid var(--line2);border-radius:999px;padding:1px 8px}
+  .dcode pre{margin:0;padding:14px 16px;font-family:ui-monospace,Consolas,"Courier New",monospace;font-size:11px;
+    line-height:17px;color:var(--ink2);white-space:pre;overflow-x:auto;tab-size:4}
+  .dcode .kw{color:#c2185b;font-weight:600}
+  .dcode .st{color:#0d8043}
+  .dcode .cm{color:var(--ink3);font-style:italic}
+  .dcode .fn{color:#2f6df6}
+  html[data-theme="dark"] .dcode .kw{color:#ff7ab6}
+  html[data-theme="dark"] .dcode .st{color:#7ee2a8}
+  html[data-theme="dark"] .dcode .cm{color:#7c8795}
+  html[data-theme="dark"] .dcode .fn{color:#7fa8ff}
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+  .cmp > div{border:1px solid var(--line2);border-radius:10px;padding:11px 14px;display:flex;gap:11px;align-items:flex-start}
+  .cmp .own{border-left:4px solid var(--okc);background:var(--okbg)}
+  .cmp .ext{border-left:4px solid var(--c3);background:var(--panel2)}
+  .cmp .lb{font-size:10.5px;font-weight:700;flex:0 0 auto;padding-top:2px}
+  .cmp .own .lb{color:var(--okc)}
+  .cmp .ext .lb{color:var(--c3)}
+  .cmp .tx{font-size:12px;color:var(--ink2);line-height:1.55}
+  @media (max-width:1000px){.demo-grid{grid-template-columns:1fr}.cmp{grid-template-columns:1fr}}
+  </style>
+
+  <div class="demo-grid">
+    <div class="demo-fig">
+      <svg viewBox="0 0 520 500" role="img" aria-label="最小 Demo 流程图：一个 State、writer 与 reviewer 两个节点、两条边，构成 生成→审校→结束 的闭环">
+        <defs>
+          <marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--line2)"/>
+          </marker>
+        </defs>
+
+        <rect x="14" y="14" width="492" height="472" rx="14" fill="none" stroke="var(--c4)" stroke-width="1.4" stroke-dasharray="6 5" opacity=".75"/>
+        <text x="34" y="38" class="stgb" fill="var(--c4)">最小可运行 Demo · 全部内容</text>
+
+        <!-- state -->
+        <foreignObject x="38" y="56" width="444" height="84">
+          <div xmlns="http://www.w3.org/1999/xhtml" style="height:100%;box-sizing:border-box;border:1px solid var(--line2);border-left:3px solid var(--c3);border-radius:9px;background:var(--panel2);padding:9px 13px;display:flex;flex-direction:column;justify-content:center;gap:4px">
+            <div style="font-family:ui-monospace,Consolas,monospace;font-size:11.4px;font-weight:600;color:var(--c3)">class S(TypedDict)</div>
+            <div style="font-size:10.8px;color:var(--ink2);font-family:ui-monospace,Consolas,monospace">topic: str&nbsp; ·&nbsp; draft: str&nbsp; ·&nbsp; verdict: str</div>
+          </div>
+        </foreignObject>
+        <path class="edge-a" d="M110 140 L110 176" marker-end="url(#ar3)"/>
+
+        <!-- writer -->
+        <foreignObject x="38" y="180" width="200" height="118">
+          <div xmlns="http://www.w3.org/1999/xhtml" class="dnode" style="--bc:var(--c2)">
+            <div class="dh">writer(state)</div>
+            <div class="db">按 topic 生成初稿<br>写入 draft</div>
+            <div class="dc">return {"draft": …}</div>
+          </div>
+        </foreignObject>
+        <path class="edge-a" d="M238 238 L288 238" marker-end="url(#ar3)"/>
+
+        <!-- reviewer -->
+        <foreignObject x="292" y="180" width="190" height="118">
+          <div xmlns="http://www.w3.org/1999/xhtml" class="dnode" style="--bc:var(--c5)">
+            <div class="dh">reviewer(state)</div>
+            <div class="db">审 draft，判断<br>通过与否 → verdict</div>
+            <div class="dc">return {"verdict": …}</div>
+          </div>
+        </foreignObject>
+        <path class="edge-a" d="M387 298 L387 334" marker-end="url(#ar3)"/>
+
+        <!-- end -->
+        <rect x="335" y="338" width="104" height="38" rx="19" fill="var(--panel2)" stroke="var(--line2)"/>
+        <text x="387" y="362" text-anchor="middle" class="tt" fill="var(--ink)">END</text>
+
+        <!-- assembly note -->
+        <text x="38" y="416" class="stg">装配只需 5 步：</text>
+        <text x="38" y="438" class="sm" font-family="ui-monospace,Consolas,monospace" fill="var(--ink2)">StateGraph(S) → add_node ×2</text>
+        <text x="38" y="457" class="sm" font-family="ui-monospace,Consolas,monospace" fill="var(--ink2)">→ set_entry_point → add_edge ×2 → compile()</text>
+      </svg>
+    </div>
+
+    <div class="dcode">
+      <div class="bar"><span class="dot"></span><span class="fn2">minimal_agent.py</span><span class="tag">≈25 行 · 可直接运行</span></div>
+<pre><span class="cm"># 最小 LangGraph 深思型 Agent</span>
+<span class="kw">from</span> typing <span class="kw">import</span> TypedDict
+<span class="kw">from</span> langgraph.graph <span class="kw">import</span> StateGraph, END
+<span class="kw">from</span> langchain_openai <span class="kw">import</span> ChatOpenAI
+<span class="kw">from</span> langchain_core.prompts <span class="kw">import</span> ChatPromptTemplate
+<span class="kw">from</span> langchain_core.output_parsers <span class="kw">import</span> StrOutputParser
+
+llm = ChatOpenAI(model=<span class="st">"deepseek-v4-pro"</span>)   <span class="cm"># 换供应商只改这里</span>
+
+<span class="kw">class</span> <span class="fn">S</span>(TypedDict):                        <span class="cm"># ① 一张共享状态</span>
+    topic: str
+    draft: str
+    verdict: str
+
+<span class="kw">def</span> <span class="fn">writer</span>(s: S) -> S:                 <span class="cm"># ② 节点 A：生成</span>
+    p = ChatPromptTemplate.from_template(
+        <span class="st">"就{topic}写一段50字观点"</span>)
+    <span class="kw">return</span> {<span class="st">"draft"</span>: (p | llm | StrOutputParser()).invoke(s)}
+
+<span class="kw">def</span> <span class="fn">reviewer</span>(s: S) -> S:               <span class="cm"># ② 节点 B：审校（"深思"）</span>
+    p = ChatPromptTemplate.from_template(
+        <span class="st">"评价这段观点:{draft}。给出通过/不通过"</span>)
+    <span class="kw">return</span> {<span class="st">"verdict"</span>: (p | llm | StrOutputParser()).invoke(s)}
+
+g = StateGraph(S)                           <span class="cm"># ③ 一张图</span>
+g.add_node(<span class="st">"writer"</span>, writer)
+g.add_node(<span class="st">"reviewer"</span>, reviewer)
+g.set_entry_point(<span class="st">"writer"</span>)
+g.add_edge(<span class="st">"writer"</span>, <span class="st">"reviewer"</span>)
+g.add_edge(<span class="st">"reviewer"</span>, END)
+
+app = g.compile()                           <span class="cm"># ④ 编译后直接 invoke</span>
+<span class="fn">print</span>(app.invoke({<span class="st">"topic"</span>: <span class="st">"新能源车"</span>}))</pre>
+    </div>
+  </div>
+
+  <div class="cmp">
+    <div class="own">
+      <span class="lb">两者共有</span>
+      <span class="tx">TypedDict State · 函数式 Node · LCEL 链（<code>prompt | llm | parser</code>）· StateGraph 装配 · <code>compile()</code> 后 <code>invoke()</code></span>
+    </div>
+    <div class="ext">
+      <span class="lb">项目多出</span>
+      <span class="tx">节点 5 个 · 提示词 5 套 · <code>JsonOutputParser</code> 结构化输出 · 中间产物链式传递 · 报告落盘 · 错误处理 · Pydantic 契约（未启用）· <code>router()</code>（未挂载）</span>
+    </div>
+  </div>
+
+
+
+  <div class="note ok">
+    <b>从这里可以学到的升级路径</b>
+    <ul>
+      <li><b>想加"深思"</b>：在 <code>writer</code> 和 <code>reviewer</code> 之间插一个"生成 3 个方案"的节点（对应本项目 <code>reasoning</code>）。</li>
+      <li><b>想加"重试"</b>：把 <code>add_edge("reviewer", END)</code> 换成 <code>add_conditional_edges("reviewer", 判断函数, {"pass": END, "retry": "writer"})</code> —— 这就是本项目 <code>router()</code> 本该承担、却漏挂的那一步。</li>
+      <li><b>想加"工具"</b>：把 <code>writer</code> 换成 <code>llm.bind_tools([...])</code> + <code>ToolNode</code>，就得到工具型 Agent。</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <span>源文件：<code>deliberative_research_langgraph.py</code>（573 行）· LangGraph 1.0.2 / langchain-core 1.9.4</span>
+  <span>行号均对应实际代码，可对照阅读</span>
+</footer>
+
+</div>
+<script>
+(function(){
+  var root = document.documentElement;
+  var btn = document.getElementById('themeBtn');
+  var KEY = 'arch-mm-theme';
+  try {
+    var saved = localStorage.getItem(KEY);
+    if (saved === 'dark' || saved === 'light') root.setAttribute('data-theme', saved);
+    else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) root.setAttribute('data-theme','dark');
+  } catch(e){}
+  function paint(){
+    var dark = root.getAttribute('data-theme') === 'dark';
+    btn.textContent = dark ? '☀ 浅色模式' : '◐ 深色模式';
+    btn.setAttribute('aria-label', dark ? '切换到浅色模式' : '切换到深色模式');
+  }
+  paint();
+  btn.addEventListener('click', function(){
+    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem(KEY, next); } catch(e){}
+    paint();
+  });
+})();
+</script>
+</body>
+</html>
